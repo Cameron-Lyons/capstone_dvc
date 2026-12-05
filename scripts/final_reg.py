@@ -8,16 +8,8 @@ import torchvision
 import torchvision.transforms as transforms
 from image_reg import Net
 from joblib import dump, load
-from scripts.prep import X_dev, X_test, X_dev
 
 if __name__ == '__main__':
-    """
-    Build three regression models
-    1. For all data available
-    2. Using only 2020 data
-    3. Using only the 2020-2010 delta
-    """
-
     desc_tfidf = TfidfVectorizer(stop_words='english')
     neigh_tfidf = TfidfVectorizer(stop_words='english')
     host_tfidf = TfidfVectorizer(stop_words='english')
@@ -48,18 +40,9 @@ if __name__ == '__main__':
 
     testset = torchvision.datasets.ImageFolder(root='../outputs/images/test', transform=transform)
     devset = torchvision.datasets.ImageFolder(root='../outputs/images/dev', transform=transform)
-  
-
-    #devset = abb_dataset(csv_file='../outputs/pics_dev.csv',
-    #                    root='../outputs', train=False,
-    #                    download=True, transform=transform)
 
     devloader = torch.utils.data.DataLoader(devset, batch_size=4,
                                             shuffle=False, num_workers=2)
-
-    #testset = abb_dataset(csv_file='../outputs/pics_test.csv',
-    #                    root='../outputs', train=False,
-    #                    download=True, transform=transform)
 
     testloader = torch.utils.data.DataLoader(devset, batch_size=4,
                                             shuffle=False, num_workers=2)

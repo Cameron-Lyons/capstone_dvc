@@ -9,11 +9,7 @@ DATA_2020 = ['H1_001N','H1_002N','H1_003N','P1_001N','P1_002N','P1_003N','P1_004
 DATA_2010 = ['H001001','H001002','H001003','P001001','P001002','P001003','P001004','P001005','P001006','P001007','P001008','P001009','P001010','P001011','P001012','P001013','P001014','P001015','P001016','P001017','P001018','P001019','P001020','P001021','P001022','P001023','P001024','P001025','P001026','P001027','P001028','P001029','P001030','P001031','P001032','P001033','P001034','P001035','P001036','P001037','P001038','P001039','P001040','P001041','P001042','P001043','P001044','P001045','P001046','P001047','P001048','P001049','P001050','P001051','P001052','P001053','P001054','P001055','P001056','P001057','P001058','P001059','P001060','P001061','P001062','P001063','P001064','P001065','P001066','P001067','P001068','P001069','P001070','P001071','P002001','P002002','P002003','P002004','P002005','P002006','P002007','P002008','P002009','P002010','P002011','P002012','P002013','P002014','P002015','P002016','P002017','P002018','P002019','P002020','P002021','P002022','P002023','P002024','P002025','P002026','P002027','P002028','P002029','P002030','P002031','P002032','P002033','P002034','P002035','P002036','P002037','P002038','P002039','P002040','P002041','P002042','P002043','P002044','P002045','P002046','P002047','P002048','P002049','P002050','P002051','P002052','P002053','P002054','P002055','P002056','P002057','P002058','P002059','P002060','P002061','P002062','P002063','P002064','P002065','P002066','P002067','P002068','P002069','P002070','P002071','P002072','P002073','P003001','P003002','P003003','P003004','P003005','P003006','P003007','P003008','P003009','P003010','P003011','P003012','P003013','P003014','P003015','P003016','P003017','P003018','P003019','P003020','P003021','P003022','P003023','P003024','P003025','P003026','P003027','P003028','P003029','P003030','P003031','P003032','P003033','P003034','P003035','P003036','P003037','P003038','P003039','P003040','P003041','P003042','P003043','P003044','P003045','P003046','P003047','P003048','P003049','P003050','P003051','P003052','P003053','P003054','P003055','P003056','P003057','P003058','P003059','P003060','P003061','P003062','P003063','P003064','P003065','P003066','P003067','P003068','P003069','P003070','P003071','P004001','P004002','P004003','P004004','P004005','P004006','P004007','P004008','P004009','P004010','P004011','P004012','P004013','P004014','P004015','P004016','P004017','P004018','P004019','P004020','P004021','P004022','P004023','P004024','P004025','P004026','P004027','P004028','P004029','P004030','P004031','P004032','P004033','P004034','P004035','P004036','P004037','P004038','P004039','P004040','P004041','P004042','P004043','P004044','P004045','P004046','P004047','P004048','P004049','P004050','P004051','P004052','P004053','P004054','P004055','P004056','P004057','P004058','P004059','P004060','P004061','P004062','P004063','P004064','P004065','P004066','P004067','P004068','P004069','P004070','P004071','P004072','P004073']
 
 def combine_files(census_file:str,airbnb_file:str)->gpd.GeoDataFrame:
-    """
-    First step in processing performs
-    a spatial join of the Census and
-    Airbnb files.
-    """
+    """Perform a spatial join of the Census and Airbnb files."""
     census_df = gpd.read_file(census_file)
     airbnb_df = gpd.read_file(airbnb_file)
     census_df  = census_df.to_crs('EPSG:4326')
@@ -23,9 +19,7 @@ def combine_files(census_file:str,airbnb_file:str)->gpd.GeoDataFrame:
     return used_tl
 
 def query_census_2020(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
-    """
-    Queries census bureau API for 2020 data
-    """
+    """Query the Census Bureau API for 2020 tract data."""
     
     l_df = used_tracts_df.groupby(['STATEFP','COUNTYFP']).count().reset_index()
     n_step = 50
@@ -53,27 +47,23 @@ def query_census_2020(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
                 response=requests.get(census_url)
                 data=response.json()
                 i_df=pd.DataFrame(data[1:], columns=data[0])
-                #print(len(iter_df))
                 if len(iter_df)==0:
                     iter_df = i_df
                 else:
                     iter_df = pd.concat([iter_df,i_df], axis=1)
-            except:
-                pass
-                #print(response)
+            except Exception as exc:
+                if VERBOSE:
+                    print(f'Skipping failed 2020 census query: {exc}')
         if len(iter_df) > 0:
             if len(df_2020) > 0:
                 df_2020 = pd.concat([df_2020,iter_df])
             else:
                 df_2020 = iter_df
-        
-    #df_2020 = pd.concat(df_2020)
+
     return df_2020
 
 def query_census_2010(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
-    """
-    Queries census bureau API for 2010 data
-    """
+    """Query the Census Bureau API for 2010 tract data."""
     l_df = used_tracts_df.groupby(['STATEFP10','COUNTYFP10']).count().reset_index()
     n_step = 50
 
@@ -94,21 +84,19 @@ def query_census_2010(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
                 last_n += n_step
                 next_n = last_n+n_step
             data_step = ",".join(DATA_2010[last_n:next_n])
-            #https://api.census.gov/data/2010/dec/pl?get=P001001,NAME&for=tract:020500&in=state:01%20county:001&key=YOUR_KEY_GOES_HERE
             census_url = f'https://api.census.gov/data/2010/dec/pl?get={data_step}&for=tract:{l_tracts}&in=state:{l_statefp}%20county:{l_county}&key={API_KEY}'
             
             try:
                 response=requests.get(census_url)
                 data=response.json()
                 i_df=pd.DataFrame(data[1:], columns=data[0])
-                #print(len(iter_df))
                 if len(iter_df)==0:
                     iter_df = i_df
                 else:
                     iter_df = pd.concat([iter_df,i_df], axis=1)
-            except:
-                pass
-                #print(response)
+            except Exception as exc:
+                if VERBOSE:
+                    print(f'Skipping failed 2010 census query: {exc}')
         if len(iter_df) > 0:
             if len(df_2010) > 0:
                 df_2010 = pd.concat([df_2010,iter_df])
@@ -126,19 +114,6 @@ def generate_final(used_tracts_df:gpd.GeoDataFrame,df_2010:pd.DataFrame,df_2020:
     return used_tracts_df
 
 if __name__ == '__main__':
-    """
-    Function to combined Airbnb dataset with
-    TIGER/Line files to determine tracts in use.
-
-    Function will then pull from the census API to
-    load census data in combined file.
-
-    Requires input of:
-    TIGER/Line Shapefile (ESRI Shapefile)
-    Airbnb Dataset (GeoJSON)
-    Output location of resulting file (csv)
-    """
-
     import argparse
 
     parser = argparse.ArgumentParser()
@@ -147,10 +122,10 @@ if __name__ == '__main__':
     parser.add_argument(
         'input_airbnb_file', help='Input Airbnb file (GeoJSON)')
     parser.add_argument(
-        'output_final_file', help='Output final file (csv)')
+        'output_final_file', help='Output final file (CSV)')
     parser.add_argument(
         '-v', '--verbose', action='store_true',
-        help='display detailed output',
+        help='Display detailed output',
     )
 
     args = parser.parse_args()
@@ -164,11 +139,11 @@ if __name__ == '__main__':
     combined_df = combine_files(args.input_airbnb_file,args.input_tiger_file)
 
     if VERBOSE:
-        print('Quering 2010 census...')
+        print('Querying 2010 census...')
     df_2010 = query_census_2010(combined_df)
 
     if VERBOSE:
-        print('Quering 2020 census...')
+        print('Querying 2020 census...')
     df_2020 = query_census_2020(combined_df)
 
     if VERBOSE:

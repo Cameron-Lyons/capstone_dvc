@@ -5,11 +5,6 @@ import numpy as np
 from joblib import dump
 
 if __name__ == '__main__':
-    """
-    Train regressors for various text data
-    coming from the Airbnb dataset
-    """
-
     desc_tfidf = TfidfVectorizer(stop_words='english')
     neigh_tfidf = TfidfVectorizer(stop_words='english')
     host_tfidf = TfidfVectorizer(stop_words='english')

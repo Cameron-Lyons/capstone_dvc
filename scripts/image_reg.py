@@ -5,10 +5,6 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 import torchvision.transforms as transforms
 import torchvision
-import os
-import io
-import numpy as np
-import pandas as pd
 
 class Net(nn.Module):
     def __init__(self):
@@ -30,10 +26,6 @@ class Net(nn.Module):
         return x
 
 if __name__ == '__main__':
-    """
-    Build CNN model for image classification
-    """
-
     transform = transforms.Compose(
         [transforms.Resize(256),
         transforms.CenterCrop(256),
@@ -41,11 +33,7 @@ if __name__ == '__main__':
         transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
         
     train_data = torchvision.datasets.ImageFolder(root='../outputs/images/train', transform=transform)
-    dev_data = torchvision.datasets.ImageFolder(root='../outputs/images/dev', transform=transform)
     train_data_loader = DataLoader(train_data, batch_size=4, shuffle=True,  num_workers=4)
-    dev_data_loader = DataLoader(dev_data, batch_size=4, shuffle=True,  num_workers=4)
-
-    
 
     net = Net()
 
