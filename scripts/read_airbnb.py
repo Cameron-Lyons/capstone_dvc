@@ -8,7 +8,6 @@ from tqdm import tqdm
 import pandas as pd
 import geopandas as gpd
 from os.path import exists
-import os
 
 VERBOSE = False
 
@@ -45,12 +44,6 @@ def get_airbnb_data()->gpd.GeoDataFrame:
     return g_df
 
 if __name__ == '__main__':
-    """
-    Function to retrive data from the inside Airbnb dataset
-
-    Requires input of location to store resulting GeoJSON file
-    """
-
     import argparse
 
     parser = argparse.ArgumentParser()
@@ -58,7 +51,7 @@ if __name__ == '__main__':
         'output_airbnb_file', help='Output Airbnb file (GeoJSON)')
     parser.add_argument(
         '-v', '--verbose', action='store_true',
-        help='display detailed output',
+        help='Display detailed output',
     )
 
     args = parser.parse_args()

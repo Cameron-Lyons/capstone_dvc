@@ -5,12 +5,11 @@ import shutil
 from os.path import exists
 import os
 
-if __name__ == '__main__':
-    """
-    Cleanup of data and train/test/dev split of data
-    prior to use in model
-    """
+def parse_price_cents(prices: pd.Series) -> pd.Series:
+    dollars = prices.str.replace('$', '', regex=False).str.replace(',', '', regex=False).astype(float)
+    return (dollars * 100).round().astype(int)
 
+if __name__ == '__main__':
     df = pd.read_csv("../outputs/final_df.csv", low_memory=False)
 
     df['calendar_updated'] = pd.to_datetime(df['calendar_updated'])
@@ -40,8 +39,7 @@ if __name__ == '__main__':
     X['first_review'] = pd.to_numeric(pd.to_datetime(X['first_review']))
     X['last_review'] = pd.to_numeric(pd.to_datetime(X['last_review']))
 
-    y = df['price']
-    y = y.str.replace('$', '', regex=False).str.replace('.', '', regex=False).str.replace(',','', regex=False).astype(int)  # convert to cents
+    y = parse_price_cents(df['price'])
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
     X_train, X_dev, y_train, y_dev = train_test_split(X_train, y_train, test_size=0.2, random_state=0)
@@ -91,9 +89,3 @@ if __name__ == '__main__':
     y_dev.to_csv("../outputs/y_dev.csv", index=False)
     y_test.to_csv("../outputs/y_test.csv", index=False)
     print(X_test.head())
-    for i, image_url in X_train["picture_url"].iteritems():
-        r = requests.get(image_url, stream=True)
-        if r.status_code == 200:
-            with open('../outputs/images/' + i, 'wb') as f:
-                r.raw.decode_content = True
-                shutil.copyfileobj(r.raw, f)
