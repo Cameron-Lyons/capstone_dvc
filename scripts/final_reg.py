@@ -8,6 +8,7 @@ import torchvision
 import torchvision.transforms as transforms
 from image_reg import Net
 from joblib import dump, load
+from deltas import add_year_deltas
 
 if __name__ == '__main__':
     desc_tfidf = TfidfVectorizer(stop_words='english')
@@ -33,10 +34,8 @@ if __name__ == '__main__':
 
     data_2020 = [col for col in X_dev.columns if '_0' in col]
     data_2019 = [col for col in X_dev.columns if 'P00' in col or 'H00' in col]
-
-    for col2020, col2019 in zip(data_2020, data_2019):
-        X_dev["delta_" + "col2020"] = X_dev[col2020] - X_dev[col2019]
-        X_test["delta_" + "col2020"] = X_test[col2020] - X_test[col2019]
+    add_year_deltas(X_dev, data_2020, data_2019)
+    add_year_deltas(X_test, data_2020, data_2019)
 
     testset = torchvision.datasets.ImageFolder(root='../outputs/images/test', transform=transform)
     devset = torchvision.datasets.ImageFolder(root='../outputs/images/dev', transform=transform)

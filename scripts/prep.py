@@ -4,6 +4,7 @@ import requests
 import shutil
 from os.path import exists
 import os
+from deltas import add_year_deltas
 
 def parse_price_cents(prices: pd.Series) -> pd.Series:
     dollars = prices.str.replace('$', '', regex=False).str.replace(',', '', regex=False).astype(float)
@@ -21,10 +22,7 @@ if __name__ == '__main__':
 
     data_2020 = [col for col in df.columns if '_0' in col]
     data_2019 = [col for col in df.columns if 'P00' in col or 'H00' in col]
-
-    for col2020, col2019 in zip(data_2020, data_2019):
-        df["delta_" + "col2020"] = df[col2020] - df[col2019]
-        df["delta_" + "col2020"] = df[col2020] - df[col2019]
+    add_year_deltas(df, data_2020, data_2019)
 
 
     X = df.drop(['price', 'id', 'listing_url', 'scrape_id',
