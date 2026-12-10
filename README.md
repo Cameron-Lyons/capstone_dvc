@@ -8,7 +8,7 @@ The [data dictionary](https://docs.google.com/spreadsheets/d/1zeb8JD0RaTaUtkjTXA
 
 ## Instructions
 
-Run the data pipeline with `dvc repro`.
+Set `CENSUS_API_KEY` to a Census Bureau API key before running the pipeline, then run `dvc repro`.
 
 ## Modeling workflow
 
