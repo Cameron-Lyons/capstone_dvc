@@ -7,7 +7,6 @@ from tqdm import tqdm
 
 import pandas as pd
 import geopandas as gpd
-from os.path import exists
 
 VERBOSE = False
 
@@ -17,19 +16,10 @@ def get_airbnb_data()->gpd.GeoDataFrame:
     ]
 
     g_df = []
-    
-    if VERBOSE:
-        for filename in tqdm(data_files):
-            url = urllib.request.urlopen(filename)
-            with gzip.open(BytesIO(url.read()), 'rb') as l_file:
-                l_df = pd.read_csv(l_file)
-                g_df.append(l_df)
-    else:
-        for filename in data_files:
-            url = urllib.request.urlopen(filename)
-            with gzip.open(BytesIO(url.read()), 'rb') as l_file:
-                l_df = pd.read_csv(l_file)
-                g_df.append(l_df)
+    for filename in (tqdm(data_files) if VERBOSE else data_files):
+        url = urllib.request.urlopen(filename)
+        with gzip.open(BytesIO(url.read()), 'rb') as l_file:
+            g_df.append(pd.read_csv(l_file))
 
     g_df = pd.concat(g_df)
 
@@ -62,8 +52,7 @@ if __name__ == '__main__':
     if VERBOSE:
         print('Loading Airbnb data...')
 
-    if not exists('outputs/'):
-        os.mkdir('outputs/')
+    os.makedirs('outputs/', exist_ok=True)
     r_df = get_airbnb_data()
 
     if VERBOSE:

@@ -14,23 +14,16 @@ def get_tiger_line()->gpd.GeoDataFrame:
     ]
 
     gdf_union = []
-
+    pairs = zip(census_2010_tiger_line, census_2020_tiger_line)
     if VERBOSE:
-        for idx, shp in enumerate(tqdm(census_2020_tiger_line)):
-            gdf_2020 = gpd.read_file(shp)
-            gdf_2010 = gpd.read_file(census_2010_tiger_line[idx])
-            gdf_union.append(gpd.overlay(gdf_2010,gdf_2020,how='identity'))
-            
-        gdf_union = pd.concat(gdf_union)
-    else:
-        for idx, shp in enumerate(census_2020_tiger_line):
-            gdf_2020 = gpd.read_file(shp)
-            gdf_2010 = gpd.read_file(census_2010_tiger_line[idx])
-            gdf_union.append(gpd.overlay(gdf_2010,gdf_2020,how='identity'))
-            
-        gdf_union = pd.concat(gdf_union)
+        pairs = tqdm(pairs, total=len(census_2020_tiger_line))
 
-    return gdf_union
+    for shp_2010, shp_2020 in pairs:
+        gdf_2020 = gpd.read_file(shp_2020)
+        gdf_2010 = gpd.read_file(shp_2010)
+        gdf_union.append(gpd.overlay(gdf_2010, gdf_2020, how='identity'))
+
+    return pd.concat(gdf_union)
 
 
 if __name__ == '__main__':

@@ -1,14 +1,23 @@
-import pandas as pd
-from sklearn.model_selection import train_test_split
-import requests
-import shutil
-from os.path import exists
 import os
+import shutil
+import pandas as pd
+import requests
+from sklearn.model_selection import train_test_split
 from deltas import add_year_deltas
+
 
 def parse_price_cents(prices: pd.Series) -> pd.Series:
     dollars = prices.str.replace('$', '', regex=False).str.replace(',', '', regex=False).astype(float)
     return (dollars * 100).round().astype(int)
+
+
+def _download_split_images(picture_urls: pd.Series, path_prefix: str) -> None:
+    for i, image_url in picture_urls.iteritems():
+        r = requests.get(image_url, stream=True)
+        if r.status_code == 200:
+            with open(f"{path_prefix}{i}.jpg", 'wb') as f:
+                r.raw.decode_content = True
+                shutil.copyfileobj(r.raw, f)
 
 if __name__ == '__main__':
     df = pd.read_csv("../outputs/final_df.csv", low_memory=False)
@@ -31,59 +40,26 @@ if __name__ == '__main__':
                 'host_thumbnail_url', 'host_picture_url', 'calendar_last_scraped',
                 ], axis=1)
 
-    X['calendar_updated'] = pd.to_numeric(pd.to_datetime(X['calendar_updated']))
-    X['host_since'] = pd.to_numeric(pd.to_datetime(X['host_since']))
-
-    X['first_review'] = pd.to_numeric(pd.to_datetime(X['first_review']))
-    X['last_review'] = pd.to_numeric(pd.to_datetime(X['last_review']))
+    for col in ('calendar_updated', 'host_since', 'first_review', 'last_review'):
+        X[col] = pd.to_numeric(pd.to_datetime(X[col]))
 
     y = parse_price_cents(df['price'])
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
     X_train, X_dev, y_train, y_dev = train_test_split(X_train, y_train, test_size=0.2, random_state=0)
-    
-    if not exists('../outputs/images/'):
-        os.mkdir('../outputs/images/')
 
-    if not exists('../outputs/images/train/'):
-        os.mkdir('../outputs/images/train/')
+    for split_name in ('train', 'dev', 'test'):
+        os.makedirs(f'../outputs/images/{split_name}', exist_ok=True)
 
-    if not exists('../outputs/images/dev/'):
-        os.mkdir('../outputs/images/dev/')
+    splits = (
+        ('train', X_train, y_train, '../outputs/images/train/'),
+        ('dev', X_dev, y_dev, '../outputs/images/dev/'),
+        ('test', X_test, y_test, '../outputs/images/test'),
+    )
+    for split_name, split_x, split_y, img_prefix in splits:
+        _download_split_images(split_x["picture_url"], img_prefix)
+        split_x.drop(['picture_url'], axis=1, inplace=True)
+        split_x.to_csv(f"../outputs/X_{split_name}.csv", index=False)
+        split_y.to_csv(f"../outputs/y_{split_name}.csv", index=False)
 
-    if not exists('../outputs/images/test/'):
-        os.mkdir('../outputs/images/test/')
-
-    for i, image_url in X_train["picture_url"].iteritems():
-        r = requests.get(image_url, stream=True)
-        if r.status_code == 200:
-            with open('../outputs/images/train/' + str(i) +'.jpg', 'wb') as f:
-                r.raw.decode_content = True
-                shutil.copyfileobj(r.raw, f)
-    
-    for i, image_url in X_dev["picture_url"].iteritems():
-        r = requests.get(image_url, stream=True)
-        if r.status_code == 200:
-            with open('../outputs/images/dev/' + str(i) +'.jpg', 'wb') as f:
-                r.raw.decode_content = True
-                shutil.copyfileobj(r.raw, f)
-    
-    for i, image_url in X_test["picture_url"].iteritems():
-        r = requests.get(image_url, stream=True)
-        if r.status_code == 200:
-            with open('../outputs/images/test' + str(i) +'.jpg', 'wb') as f:
-                r.raw.decode_content = True
-                shutil.copyfileobj(r.raw, f) 
-
-    X_train.drop(['picture_url'], axis=1, inplace=True)
-    X_dev.drop(['picture_url'], axis=1, inplace=True)
-    X_test.drop(['picture_url'], axis=1, inplace=True)
-
-    X_train.to_csv("../outputs/X_train.csv", index=False)
-    X_dev.to_csv("../outputs/X_dev.csv", index=False)
-    X_test.to_csv("../outputs/X_test.csv", index=False)
-
-    y_train.to_csv("../outputs/y_train.csv", index=False)
-    y_dev.to_csv("../outputs/y_dev.csv", index=False)
-    y_test.to_csv("../outputs/y_test.csv", index=False)
     print(X_test.head())
