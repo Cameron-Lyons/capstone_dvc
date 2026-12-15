@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import requests
 import pandas as pd
 import geopandas as gpd
@@ -19,92 +21,57 @@ def combine_files(census_file:str,airbnb_file:str)->gpd.GeoDataFrame:
 
     return used_tl
 
-def query_census_2020(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
+def _query_census(
+    used_tracts_df: gpd.GeoDataFrame,
+    year: str,
+    variables: list[str],
+    state_col: str,
+    county_col: str,
+    tract_col: str,
+) -> pd.DataFrame:
+    l_df = used_tracts_df.groupby([state_col, county_col]).count().reset_index()
+    n_step = 50
+
+    result_df = []
+    for _, row in tqdm(l_df.iterrows(), total=l_df.shape[0]):
+        l_statefp = row[state_col]
+        l_county = row[county_col]
+        l_tracts = ",".join(
+            used_tracts_df[
+                (used_tracts_df[state_col] == l_statefp)
+                & (used_tracts_df[county_col] == l_county)
+            ][tract_col].unique()
+        )
+        iter_df = []
+        for start in range(0, len(variables), n_step):
+            data_step = ",".join(variables[start:start + n_step])
+            census_url = (
+                f'https://api.census.gov/data/{year}/dec/pl?get={data_step}'
+                f'&for=tract:{l_tracts}&in=state:{l_statefp}%20county:{l_county}'
+                f'&key={get_census_api_key()}'
+            )
+            try:
+                response = requests.get(census_url)
+                data = response.json()
+                i_df = pd.DataFrame(data[1:], columns=data[0])
+                iter_df = i_df if len(iter_df) == 0 else pd.concat([iter_df, i_df], axis=1)
+            except Exception as exc:
+                if VERBOSE:
+                    print(f'Skipping failed {year} census query: {exc}')
+        if len(iter_df) > 0:
+            result_df = pd.concat([result_df, iter_df]) if len(result_df) > 0 else iter_df
+
+    return result_df
+
+
+def query_census_2020(used_tracts_df: gpd.GeoDataFrame) -> pd.DataFrame:
     """Query the Census Bureau API for 2020 tract data."""
-    
-    l_df = used_tracts_df.groupby(['STATEFP','COUNTYFP']).count().reset_index()
-    n_step = 50
+    return _query_census(used_tracts_df, '2020', DATA_2020, 'STATEFP', 'COUNTYFP', 'TRACTCE')
 
-    df_2020 = []
-    for idx, row in tqdm(l_df.iterrows(), total=l_df.shape[0]):
-        l_statefp = row['STATEFP']
-        l_county = row['COUNTYFP']
-        l_tracts = used_tracts_df[(used_tracts_df['STATEFP']==l_statefp) &(used_tracts_df['COUNTYFP']==l_county)]['TRACTCE'].unique()
-        l_tracts = ",".join(l_tracts)
-        last_n = -n_step
-        next_n = last_n+n_step
-        iter_df = []
-        while next_n < len(DATA_2020):
-            if last_n+n_step*2 > len(DATA_2020):
-                last_n += n_step
-                next_n = len(DATA_2020)
-            else:
-                last_n += n_step
-                next_n = last_n+n_step
-            data_step = ",".join(DATA_2020[last_n:next_n])
-            census_url = f'https://api.census.gov/data/2020/dec/pl?get={data_step}&for=tract:{l_tracts}&in=state:{l_statefp}%20county:{l_county}&key={get_census_api_key()}'
-            
-            try:
-                response=requests.get(census_url)
-                data=response.json()
-                i_df=pd.DataFrame(data[1:], columns=data[0])
-                if len(iter_df)==0:
-                    iter_df = i_df
-                else:
-                    iter_df = pd.concat([iter_df,i_df], axis=1)
-            except Exception as exc:
-                if VERBOSE:
-                    print(f'Skipping failed 2020 census query: {exc}')
-        if len(iter_df) > 0:
-            if len(df_2020) > 0:
-                df_2020 = pd.concat([df_2020,iter_df])
-            else:
-                df_2020 = iter_df
 
-    return df_2020
-
-def query_census_2010(used_tracts_df:gpd.GeoDataFrame)->pd.DataFrame:
+def query_census_2010(used_tracts_df: gpd.GeoDataFrame) -> pd.DataFrame:
     """Query the Census Bureau API for 2010 tract data."""
-    l_df = used_tracts_df.groupby(['STATEFP10','COUNTYFP10']).count().reset_index()
-    n_step = 50
-
-    df_2010 = []
-    for idx, row in tqdm(l_df.iterrows(), total=l_df.shape[0]):
-        l_statefp = row['STATEFP10']
-        l_county = row['COUNTYFP10']
-        l_tracts = used_tracts_df[(used_tracts_df['STATEFP10']==l_statefp) &(used_tracts_df['COUNTYFP10']==l_county)]['TRACTCE10'].unique()
-        l_tracts = ",".join(l_tracts)
-        last_n = -n_step
-        next_n = last_n+n_step
-        iter_df = []
-        while next_n < len(DATA_2010):
-            if last_n+n_step*2 > len(DATA_2010):
-                last_n += n_step
-                next_n = len(DATA_2010)
-            else:
-                last_n += n_step
-                next_n = last_n+n_step
-            data_step = ",".join(DATA_2010[last_n:next_n])
-            census_url = f'https://api.census.gov/data/2010/dec/pl?get={data_step}&for=tract:{l_tracts}&in=state:{l_statefp}%20county:{l_county}&key={get_census_api_key()}'
-            
-            try:
-                response=requests.get(census_url)
-                data=response.json()
-                i_df=pd.DataFrame(data[1:], columns=data[0])
-                if len(iter_df)==0:
-                    iter_df = i_df
-                else:
-                    iter_df = pd.concat([iter_df,i_df], axis=1)
-            except Exception as exc:
-                if VERBOSE:
-                    print(f'Skipping failed 2010 census query: {exc}')
-        if len(iter_df) > 0:
-            if len(df_2010) > 0:
-                df_2010 = pd.concat([df_2010,iter_df])
-            else:
-                df_2010 = iter_df
-        
-    return df_2010
+    return _query_census(used_tracts_df, '2010', DATA_2010, 'STATEFP10', 'COUNTYFP10', 'TRACTCE10')
 
 def generate_final(used_tracts_df:gpd.GeoDataFrame,df_2010:pd.DataFrame,df_2020:pd.DataFrame)->pd.DataFrame:
     df_2010 = df_2010.loc[:,~df_2010.columns.duplicated()]

@@ -10,15 +10,13 @@ from image_reg import Net
 from joblib import dump, load
 from deltas import add_year_deltas
 
+TEXT_TARGETS = (
+    ('description', 'desc', 'description'),
+    ('neighborhood_overview', 'neigh', 'neighborhood'),
+    ('host_about', 'host', 'host'),
+)
+
 if __name__ == '__main__':
-    desc_tfidf = TfidfVectorizer(stop_words='english')
-    neigh_tfidf = TfidfVectorizer(stop_words='english')
-    host_tfidf = TfidfVectorizer(stop_words='english')
-
-    desc_reg = load('../models/desc_reg.joblib')
-    neigh_reg = load('../models/neigh_reg.joblib')
-    host_reg = load('../models/host_reg.joblib')
-
     net = Net()
     net.load_state_dict(torch.load('../models/cnn'))
 
@@ -28,16 +26,13 @@ if __name__ == '__main__':
 
     X_dev = pd.read_csv('../outputs/X_dev.csv')
     y_dev = pd.read_csv('../outputs/y_dev.csv')
-
     X_test = pd.read_csv('../outputs/X_test.csv')
-    y_test = pd.read_csv('../outputs/y_test.csv')
 
     data_2020 = [col for col in X_dev.columns if '_0' in col]
     data_2019 = [col for col in X_dev.columns if 'P00' in col or 'H00' in col]
     add_year_deltas(X_dev, data_2020, data_2019)
     add_year_deltas(X_test, data_2020, data_2019)
 
-    testset = torchvision.datasets.ImageFolder(root='../outputs/images/test', transform=transform)
     devset = torchvision.datasets.ImageFolder(root='../outputs/images/dev', transform=transform)
 
     devloader = torch.utils.data.DataLoader(devset, batch_size=4,
@@ -49,26 +44,15 @@ if __name__ == '__main__':
     X_dev['host_pred'] = net(devloader)
     X_test['host_pred'] = net(testloader)
 
-    desc_vec = desc_tfidf.fit_transform(X_dev['description'].replace(np.nan, ' '))
-    print('Transformed train description')
-    desc_vec_test = desc_tfidf.transform(X_test['description'].replace(np.nan, ' '))
-    print('Transformed test description')
-    X_dev['desc_pred'] = desc_reg.predict(desc_vec)
-    X_test['desc_pred'] = desc_reg.predict(desc_vec_test)
-
-    neigh_vec = neigh_tfidf.fit_transform(X_dev['neighborhood_overview'].replace(np.nan, ' '))
-    print('Transformed train neighborhood')
-    neigh_vec_test = neigh_tfidf.transform(X_test['neighborhood_overview'].replace(np.nan, ' '))
-    print('Transformed test neighborhood')
-    X_dev['neigh_pred'] = neigh_reg.predict(neigh_vec)
-    X_test['neigh_pred'] = neigh_reg.predict(neigh_vec_test)
-
-    host_vec = host_tfidf.fit_transform(X_dev['host_about'].replace(np.nan, ' '))
-    print('Transformed train host')
-    host_vec_test = host_tfidf.transform(X_test['host_about'].replace(np.nan, ' '))
-    print('Transformed test host')
-    X_dev['host_pred'] = host_reg.predict(host_vec)
-    X_test['host_pred'] = host_reg.predict(host_vec_test)
+    for col, short_name, label in TEXT_TARGETS:
+        tfidf = TfidfVectorizer(stop_words='english')
+        reg = load(f'../models/{short_name}_reg.joblib')
+        dev_vec = tfidf.fit_transform(X_dev[col].replace(np.nan, ' '))
+        print(f'Transformed train {label}')
+        test_vec = tfidf.transform(X_test[col].replace(np.nan, ' '))
+        print(f'Transformed test {label}')
+        X_dev[f'{short_name}_pred'] = reg.predict(dev_vec)
+        X_test[f'{short_name}_pred'] = reg.predict(test_vec)
 
     X_dev.drop(['description', 'neighborhood_overview', 'host_about'], axis=1, inplace=True)
     X_test.drop(['description', 'neighborhood_overview', 'host_about'], axis=1, inplace=True)
@@ -78,21 +62,15 @@ if __name__ == '__main__':
     X_dev = enc.fit_transform(X_dev)
     X_test = enc.transform(X_test)
 
-    reg_all = LGBMRegressor(random_state=0)
-    reg_all.fit(X_dev, y_dev)
-    print('Trained final model')
-    dump(reg_all, '../models/final_reg_all.joblib')
+    def _train_and_dump(features, message, output_path):
+        reg = LGBMRegressor(random_state=0).fit(features, y_dev)
+        print(message)
+        dump(reg, output_path)
 
-    X_delta = X_dev.drop(columns=data_2019)
-    X_delta = X_delta.drop(columns=data_2020)
-    reg_delta = LGBMRegressor(random_state=0)
-    reg_delta.fit(X_delta, y_dev)
-    print('Trained delta model')
-    dump(reg_delta, '../models/final_reg_no_2019.joblib')
+    _train_and_dump(X_dev, 'Trained final model', '../models/final_reg_all.joblib')
 
-    X_2020 = X_dev.drop(columns=data_2019)
+    X_delta = X_dev.drop(columns=data_2019).drop(columns=data_2020)
+    _train_and_dump(X_delta, 'Trained delta model', '../models/final_reg_no_2019.joblib')
+
     X_2020 = X_delta.drop(columns=[col for col in X_dev.columns if "delta_" in col])
-    reg_delta = LGBMRegressor(random_state=0)
-    reg_delta.fit(X_2020, y_dev)
-    print('Trained delta model')
-    dump(reg_delta, '../models/final_2020.joblib')
+    _train_and_dump(X_2020, 'Trained delta model', '../models/final_2020.joblib')
